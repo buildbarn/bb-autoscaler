@@ -9,9 +9,12 @@ package bb_autoscaler
 import (
 	v2 "github.com/bazelbuild/remote-apis/build/bazel/remote/execution/v2"
 	aws "github.com/buildbarn/bb-storage/pkg/proto/configuration/cloud/aws"
+	global "github.com/buildbarn/bb-storage/pkg/proto/configuration/global"
+	grpc "github.com/buildbarn/bb-storage/pkg/proto/configuration/grpc"
 	client "github.com/buildbarn/bb-storage/pkg/proto/configuration/http/client"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -31,6 +34,9 @@ type ApplicationConfiguration struct {
 	PrometheusQuery      string                    `protobuf:"bytes,2,opt,name=prometheus_query,json=prometheusQuery,proto3" json:"prometheus_query,omitempty"`
 	NodeGroups           []*NodeGroupConfiguration `protobuf:"bytes,3,rep,name=node_groups,json=nodeGroups,proto3" json:"node_groups,omitempty"`
 	AwsSession           *aws.SessionConfiguration `protobuf:"bytes,4,opt,name=aws_session,json=awsSession,proto3" json:"aws_session,omitempty"`
+	Global               *global.Configuration     `protobuf:"bytes,6,opt,name=global,proto3" json:"global,omitempty"`
+	Scheduler            *grpc.ClientConfiguration `protobuf:"bytes,7,opt,name=scheduler,proto3" json:"scheduler,omitempty"`
+	PollingInterval      *durationpb.Duration      `protobuf:"bytes,8,opt,name=polling_interval,json=pollingInterval,proto3" json:"polling_interval,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -96,6 +102,27 @@ func (x *ApplicationConfiguration) GetNodeGroups() []*NodeGroupConfiguration {
 func (x *ApplicationConfiguration) GetAwsSession() *aws.SessionConfiguration {
 	if x != nil {
 		return x.AwsSession
+	}
+	return nil
+}
+
+func (x *ApplicationConfiguration) GetGlobal() *global.Configuration {
+	if x != nil {
+		return x.Global
+	}
+	return nil
+}
+
+func (x *ApplicationConfiguration) GetScheduler() *grpc.ClientConfiguration {
+	if x != nil {
+		return x.Scheduler
+	}
+	return nil
+}
+
+func (x *ApplicationConfiguration) GetPollingInterval() *durationpb.Duration {
+	if x != nil {
+		return x.PollingInterval
 	}
 	return nil
 }
@@ -354,7 +381,7 @@ var File_github_com_buildbarn_bb_autoscaler_pkg_proto_configuration_bb_autoscale
 
 const file_github_com_buildbarn_bb_autoscaler_pkg_proto_configuration_bb_autoscaler_bb_autoscaler_proto_rawDesc = "" +
 	"\n" +
-	"\\github.com/buildbarn/bb-autoscaler/pkg/proto/configuration/bb_autoscaler/bb_autoscaler.proto\x12%buildbarn.configuration.bb_autoscaler\x1a6build/bazel/remote/execution/v2/remote_execution.proto\x1aKgithub.com/buildbarn/bb-storage/pkg/proto/configuration/cloud/aws/aws.proto\x1aPgithub.com/buildbarn/bb-storage/pkg/proto/configuration/http/client/client.proto\"\x9a\x03\n" +
+	"\\github.com/buildbarn/bb-autoscaler/pkg/proto/configuration/bb_autoscaler/bb_autoscaler.proto\x12%buildbarn.configuration.bb_autoscaler\x1a6build/bazel/remote/execution/v2/remote_execution.proto\x1aKgithub.com/buildbarn/bb-storage/pkg/proto/configuration/cloud/aws/aws.proto\x1aKgithub.com/buildbarn/bb-storage/pkg/proto/configuration/global/global.proto\x1aGgithub.com/buildbarn/bb-storage/pkg/proto/configuration/grpc/grpc.proto\x1aPgithub.com/buildbarn/bb-storage/pkg/proto/configuration/http/client/client.proto\x1a\x1egoogle/protobuf/duration.proto\"\xf8\x04\n" +
 	"\x18ApplicationConfiguration\x12h\n" +
 	"\x16prometheus_http_client\x18\x05 \x01(\v22.buildbarn.configuration.http.client.ConfigurationR\x14prometheusHttpClient\x12/\n" +
 	"\x13prometheus_endpoint\x18\x01 \x01(\tR\x12prometheusEndpoint\x12)\n" +
@@ -362,7 +389,10 @@ const file_github_com_buildbarn_bb_autoscaler_pkg_proto_configuration_bb_autosca
 	"\vnode_groups\x18\x03 \x03(\v2=.buildbarn.configuration.bb_autoscaler.NodeGroupConfigurationR\n" +
 	"nodeGroups\x12X\n" +
 	"\vaws_session\x18\x04 \x01(\v27.buildbarn.configuration.cloud.aws.SessionConfigurationR\n" +
-	"awsSession\"m\n" +
+	"awsSession\x12E\n" +
+	"\x06global\x18\x06 \x01(\v2-.buildbarn.configuration.global.ConfigurationR\x06global\x12O\n" +
+	"\tscheduler\x18\a \x01(\v21.buildbarn.configuration.grpc.ClientConfigurationR\tscheduler\x12D\n" +
+	"\x10polling_interval\x18\b \x01(\v2\x19.google.protobuf.DurationR\x0fpollingInterval\"m\n" +
 	" EKSManagedNodeGroupConfiguration\x12!\n" +
 	"\fcluster_name\x18\x01 \x01(\tR\vclusterName\x12&\n" +
 	"\x0fnode_group_name\x18\x02 \x01(\tR\rnodeGroupName\"\xab\x01\n" +
@@ -402,20 +432,26 @@ var file_github_com_buildbarn_bb_autoscaler_pkg_proto_configuration_bb_autoscale
 	(*NodeGroupConfiguration)(nil),            // 3: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration
 	(*client.Configuration)(nil),              // 4: buildbarn.configuration.http.client.Configuration
 	(*aws.SessionConfiguration)(nil),          // 5: buildbarn.configuration.cloud.aws.SessionConfiguration
-	(*v2.Platform)(nil),                       // 6: build.bazel.remote.execution.v2.Platform
+	(*global.Configuration)(nil),              // 6: buildbarn.configuration.global.Configuration
+	(*grpc.ClientConfiguration)(nil),          // 7: buildbarn.configuration.grpc.ClientConfiguration
+	(*durationpb.Duration)(nil),               // 8: google.protobuf.Duration
+	(*v2.Platform)(nil),                       // 9: build.bazel.remote.execution.v2.Platform
 }
 var file_github_com_buildbarn_bb_autoscaler_pkg_proto_configuration_bb_autoscaler_bb_autoscaler_proto_depIdxs = []int32{
 	4, // 0: buildbarn.configuration.bb_autoscaler.ApplicationConfiguration.prometheus_http_client:type_name -> buildbarn.configuration.http.client.Configuration
 	3, // 1: buildbarn.configuration.bb_autoscaler.ApplicationConfiguration.node_groups:type_name -> buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration
 	5, // 2: buildbarn.configuration.bb_autoscaler.ApplicationConfiguration.aws_session:type_name -> buildbarn.configuration.cloud.aws.SessionConfiguration
-	6, // 3: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration.platform:type_name -> build.bazel.remote.execution.v2.Platform
-	1, // 4: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration.eks_managed_node_group:type_name -> buildbarn.configuration.bb_autoscaler.EKSManagedNodeGroupConfiguration
-	2, // 5: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration.kubernetes_deployment:type_name -> buildbarn.configuration.bb_autoscaler.KubernetesDeploymentConfiguration
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	6, // 3: buildbarn.configuration.bb_autoscaler.ApplicationConfiguration.global:type_name -> buildbarn.configuration.global.Configuration
+	7, // 4: buildbarn.configuration.bb_autoscaler.ApplicationConfiguration.scheduler:type_name -> buildbarn.configuration.grpc.ClientConfiguration
+	8, // 5: buildbarn.configuration.bb_autoscaler.ApplicationConfiguration.polling_interval:type_name -> google.protobuf.Duration
+	9, // 6: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration.platform:type_name -> build.bazel.remote.execution.v2.Platform
+	1, // 7: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration.eks_managed_node_group:type_name -> buildbarn.configuration.bb_autoscaler.EKSManagedNodeGroupConfiguration
+	2, // 8: buildbarn.configuration.bb_autoscaler.NodeGroupConfiguration.kubernetes_deployment:type_name -> buildbarn.configuration.bb_autoscaler.KubernetesDeploymentConfiguration
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() {

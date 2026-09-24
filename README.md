@@ -6,11 +6,51 @@ to automatically adjust the size of Amazon EC2
 [Auto Scaling Groups (ASGs)](https://docs.aws.amazon.com/autoscaling/ec2/userguide/AutoScalingGroup.html),
 EKS [Managed Node Groups](https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html),
 or [Kubernetes deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
-of Buildbarn workers based on load. Load metrics are obtained by
-querying Prometheus, which in its turn extracts metrics from
-`bb_scheduler`. It relies on Prometheus to normalize the load metrics
-into a desired number of workers (e.g., by using
-[`quantile_over_time()`](https://prometheus.io/docs/prometheus/latest/querying/functions/#aggregation_over_time)).
+of Buildbarn workers based on load. Load can be obtained either by
+querying Prometheus or directly from `bb_scheduler` through its
+`BuildQueueState` gRPC service. Prometheus mode relies on Prometheus to
+normalize load metrics into a desired number of workers (e.g., by using Prometheus's
+`quantile_over_time()` function).
+
+## Direct scheduler queue state
+
+Set `scheduler` to obtain load directly from the `BuildQueueState.ListPlatformQueues` RPC instead of
+Prometheus. Set `pollingInterval` to run continuously; when it is omitted, `bb_autoscaler`
+performs one update and exits as before.
+
+```jsonnet
+{
+  global: {},
+  scheduler: {
+    address: 'dns:///bb-scheduler.buildbarn.svc.cluster.local:8984',
+  },
+  pollingInterval: '2s',
+  nodeGroups: [{
+    instanceNamePrefix: '',
+    platform: {
+      properties: [
+        { name: 'OSFamily', value: 'linux' },
+      ],
+    },
+    sizeClass: 0,
+    workersPerCapacityUnit: 1,
+    kubernetesDeployment: {
+      namespace: 'buildbarn',
+      name: 'bb-worker',
+      minimumReplicas: 10,
+      maximumReplicas: 200,
+    },
+  }],
+}
+```
+
+For each size class queue, direct mode requests enough workers for queued and executing operations. While
+work remains active, it never requests fewer workers than are currently registered with the scheduler. This
+prevents a Kubernetes Deployment downscale from terminating workers that may still be executing actions. Once
+all work is idle, the desired worker count becomes zero and the node group's configured minimum applies.
+
+In continuous mode, failed scheduler, Prometheus, cloud-provider, or Kubernetes calls leave capacity
+unchanged. The autoscaler logs the error and retries after `pollingInterval`.
 
 Furthermore, this repository provides a tool named
 `bb_asg_lifecycle_hook`, which may be used to gracefully downscale
